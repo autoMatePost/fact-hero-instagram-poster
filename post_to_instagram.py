@@ -1,4 +1,4 @@
-﻿import os
+import os
 import time
 import json
 import random
@@ -15,13 +15,11 @@ STATE_FILE = Path("state.json")
 LINKS_FILE = Path("links.txt")
 IST = ZoneInfo("Asia/Kolkata")
 
-START_TIME = dt_time(16, 0)
-STOP_TIME = dt_time(20, 0)
 
 MAX_CONTAINER_CHECKS = 20
 CONTAINER_CHECK_INTERVAL = 30
 PUBLISH_RETRIES = 3
-TOTAL_POST_LIMIT = 54
+TOTAL_POST_LIMIT = 35
 
 
 def now_ist():
@@ -225,7 +223,7 @@ def publish_reel(user_id, file_url, caption, token, filename):
 
 def get_requested_count():
     manual = os.getenv("MANUAL_POST_COUNT", "").strip().upper()
-    requested = manual or os.getenv("DAILY_POST_COUNT", "20").strip().upper()
+    requested = manual or os.getenv("DAILY_POST_COUNT", "ALL").strip().upper()
 
     if requested == "ALL":
         return "ALL"
@@ -257,9 +255,7 @@ def main():
     print("India time:", current.strftime("%Y-%m-%d %H:%M:%S"))
     print("Posting window: 4 PM to 8 PM IST")
 
-    if current.time() < START_TIME or current.time() >= STOP_TIME:
-        print("Outside posting window. No Reels will be posted.")
-        return
+    print("Posting time restriction: DISABLED")
 
     test = requests.get(
         f"{GRAPH_URL}/me",
@@ -278,7 +274,7 @@ def main():
     today_posted = int(daily_posts.get(today, 0))
 
     if total_posted >= TOTAL_POST_LIMIT:
-        print("72 Reels from this batch have been posted. Automation stopped.")
+        print("All 35 Reels from this batch have been posted. Automation stopped.")
         return
 
     requested = get_requested_count()
@@ -287,21 +283,15 @@ def main():
         if name not in batch_posted_files and (Path("images") / name).is_file()
     ]
 
-    daily_limit = len(pending_names) if requested == "ALL" else requested
-    remaining_today = max(0, daily_limit - today_posted)
+    run_limit = len(pending_names) if requested == "ALL" else requested
     remaining_batch = TOTAL_POST_LIMIT - total_posted
-
-    if remaining_today == 0:
-        print("Today's posting limit already reached.")
-        return
-
-    selected_names = pending_names[:min(remaining_today, remaining_batch)]
+    selected_names = pending_names[:min(run_limit, remaining_batch)]
 
     print("Files in this batch:", len(batch_files))
     print("Pending Reels:", len(pending_names))
     print("Posted from this batch:", total_posted)
     print("Posted today:", today_posted)
-    print("Today's limit:", daily_limit)
+    print("Requested this run:", run_limit)
     print("Selected this run:", len(selected_names))
 
     if not selected_names:
@@ -313,9 +303,6 @@ def main():
     caption = "#ã‚ã‚‰ã‚†ã‚‹è¿½ã„ã‹ã‘ã£ã“ã‚’ç¹°ã‚Šåºƒã’ã‚‹"
 
     for index, filename in enumerate(selected_names, start=1):
-        if now_ist().time() >= STOP_TIME:
-            print("8 PM reached. Stopping.")
-            break
 
         reel = Path("images") / filename
         file_url = (
@@ -356,22 +343,16 @@ def main():
             failed_files.append(filename)
 
         if len(batch_posted_files) >= TOTAL_POST_LIMIT:
-            print("70 successful Reels from this batch reached. Stopping permanently.")
+            print("Batch limit reached. Stopping permanently.")
             break
 
-        if today_posted + success_count >= daily_limit:
+        if success_count >= run_limit:
             print("Today's successful-post limit reached.")
             break
 
         if index < len(selected_names):
             gap = random.randint(min_gap, max_gap)
-            now = now_ist()
-            stop = datetime.combine(now.date(), STOP_TIME, tzinfo=IST)
-            remaining_seconds = (stop - now).total_seconds()
 
-            if remaining_seconds <= gap:
-                print("Not enough time for another Reel before 8 PM.")
-                break
 
             print(f"Waiting {gap} seconds before next Reel.")
             time.sleep(gap)
@@ -381,7 +362,7 @@ def main():
     print("Failed this run:", len(failed_files))
     print("Successfully posted today:", daily_posts.get(today, 0))
     print("Successfully posted from this batch:", len(batch_posted_files))
-    print("Remaining to 54:", max(0, TOTAL_POST_LIMIT - len(batch_posted_files)))
+    print("Remaining to 35:", max(0, TOTAL_POST_LIMIT - len(batch_posted_files)))
     print("===================================")
 
 

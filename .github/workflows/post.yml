@@ -1,13 +1,10 @@
-﻿name: Fact Hero Instagram Poster
+name: Fact Hero Instagram Poster
 
 on:
-  schedule:
-    - cron: "30 10 * * *"
-
   workflow_dispatch:
     inputs:
       post_count:
-        description: "Manual run count (blank = use DAILY_POST_COUNT; ALL = all pending)"
+        description: "Enter number of Reels to post (blank or ALL = all pending)"
         required: false
         default: ""
         type: string
@@ -42,9 +39,9 @@ jobs:
         env:
           ZINDAGI_ACCESS_TOKEN: ${{ secrets.FACT_HERO_ACCESS_TOKEN }}
           ZINDAGI_USER_ID: ${{ secrets.FACT_HERO_USER_ID }}
-          DAILY_POST_COUNT: ${{ vars.DAILY_POST_COUNT }}
+          DAILY_POST_COUNT: "ALL"
           MANUAL_POST_COUNT: ${{ inputs.post_count }}
-          MAX_TOTAL_POSTS: "54"
+          MAX_TOTAL_POSTS: "35"
           MIN_GAP_SECONDS: "120"
           MAX_GAP_SECONDS: "120"
         run: python post_to_instagram.py
